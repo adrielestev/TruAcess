@@ -34,6 +34,15 @@ function AccessibilityPanelContent({
   });
 
   useEffect(() => {
+    const handleProfileModeChange = (event: Event) => {
+      const enabled = (event as CustomEvent<boolean>).detail;
+      setSettings((current) => ({ ...current, enabled }));
+    };
+    window.addEventListener('truacess:accessibility-mode-change', handleProfileModeChange);
+    return () => window.removeEventListener('truacess:accessibility-mode-change', handleProfileModeChange);
+  }, []);
+
+  useEffect(() => {
     localStorage.setItem(key, JSON.stringify(settings));
     const root = document.documentElement;
     root.classList.toggle('a11y-enabled', settings.enabled);

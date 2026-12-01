@@ -35,6 +35,7 @@ export function ProfilePage() {
   const [editBusinessPhone, setEditBusinessPhone] = useState('');
   const [editSuccess, setEditSuccess] = useState('');
   const [editLoading, setEditLoading] = useState(false);
+  const [profileSettingsError, setProfileSettingsError] = useState('');
 
   const [comments, setComments] = useState<Comment[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
@@ -70,6 +71,20 @@ export function ProfilePage() {
   if (!user) return <div style={{padding: '100px', textAlign: 'center'}}>Faça login</div>;
 
   const profile = user.profile || {};
+  const setAccessibilityMode = async (enabled: boolean) => {
+    setProfileSettingsError('');
+    try {
+      await updateUserProfile({
+        ...profile,
+        accessibilityMode: enabled,
+        accessibilitySettings: { ...profile.accessibilitySettings, enabled },
+      });
+      window.dispatchEvent(new CustomEvent('truacess:accessibility-mode-change', { detail: enabled }));
+    } catch (error) {
+      console.error('Erro ao atualizar modo de acessibilidade:', error);
+      setProfileSettingsError('Não foi possível salvar essa preferência. Tente novamente.');
+    }
+  };
   const travelerMissingFields = user.user_type === 'TRAVELER'
     ? [
         !profile.gender && 'Gênero',
@@ -399,9 +414,10 @@ export function ProfilePage() {
                     <small style={{color: '#64748B'}}>{profile.accessibilityMode ? 'Ativado: o layout usa recursos de leitura, contraste e interação ampliada.' : 'Desativado: layout padrão da plataforma.'}</small>
                   </div>
                   <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
-                    <button type="button" onClick={() => void updateUserProfile({...profile, accessibilityMode: true})} style={{border: 0, borderRadius: 8, padding: '10px 18px', background: '#087F8C', color: 'white', fontWeight: 700}}>Sim, ativar</button>
-                    <button type="button" onClick={() => void updateUserProfile({...profile, accessibilityMode: false})} style={{border: '1px solid #CBD5E1', borderRadius: 8, padding: '10px 18px', background: 'white', color: '#052659', fontWeight: 700}}>Não, desativar</button>
+                    <button type="button" onClick={() => void setAccessibilityMode(true)} style={{border: 0, borderRadius: 8, padding: '10px 18px', background: '#087F8C', color: 'white', fontWeight: 700}}>Sim, ativar</button>
+                    <button type="button" onClick={() => void setAccessibilityMode(false)} style={{border: '1px solid #CBD5E1', borderRadius: 8, padding: '10px 18px', background: 'white', color: '#052659', fontWeight: 700}}>Não, desativar</button>
                   </div>
+                  {profileSettingsError && <p role="alert" style={{margin: 0, color: '#991B1B'}}>{profileSettingsError}</p>}
                 </div>
                 {user.user_type === 'TRAVELER' && (
                   <SettingsButton 
