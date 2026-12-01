@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Header } from '../components/Header';
-import { IconHeart, IconMapPin, IconMessageCircle, IconUsers } from '../components/Icons';
+import { IconCamera, IconHeart, IconMapPin, IconMessageCircle, IconUsers } from '../components/Icons';
 import { useAuth } from '../context/AuthContext';
 import { SocialPage } from './SocialPage';
 
@@ -14,19 +14,36 @@ export function CommunityPage() {
       <Header />
       <main className="community-intro">
         <section className="community-intro-hero">
-          <p className="eyebrow">COMUNIDADE TRUACESS</p>
-          <h1>Experiências de viagem que ajudam todo mundo a planejar melhor.</h1>
-          <p className="community-intro-lead">
-            Um espaço para pessoas viajantes compartilharem vivências, descobrirem lugares e trocarem
-            informações úteis sobre acessibilidade.
-          </p>
-          <div className="community-intro-actions">
-            <Link to="/register" className="community-intro-primary">Criar minha conta</Link>
-            <Link to="/login" className="community-intro-secondary">Já tenho uma conta</Link>
+          <div className="community-intro-copy">
+            <p className="eyebrow">COMUNIDADE TRUACESS</p>
+            <h1>Experiências reais ajudam a viajar com mais autonomia.</h1>
+            <p className="community-intro-lead">
+              Compartilhe relatos, fotos e dicas sobre locais acessíveis. Descubra pessoas com interesses
+              semelhantes e encontre informações úteis para planejar sua próxima viagem.
+            </p>
+            <div className="community-intro-actions">
+              <Link to="/register" className="community-intro-primary">Criar minha conta</Link>
+              <Link to="/login" className="community-intro-secondary">Já tenho uma conta</Link>
+            </div>
+            <p className="community-intro-note">
+              {loading ? 'Verificando sua conta…' : 'Entre ou crie uma conta para participar e acessar o feed.'}
+            </p>
           </div>
-          <p className="community-intro-note">
-            {loading ? 'Verificando sua conta…' : 'Entre ou crie uma conta para participar e acessar o feed.'}
-          </p>
+          <div className="community-intro-preview" aria-label="Resumo da comunidade">
+            <div className="community-preview-top">
+              <span className="community-preview-avatar">TA</span>
+              <div><strong>TruAcess em viagem</strong><small>Experiência compartilhada</small></div>
+            </div>
+            <div className="community-preview-photo"><IconCamera width={34} height={34} /><span>Foto do local</span></div>
+            <p>“Conte como foi o acesso, o atendimento e quais recursos realmente funcionaram.”</p>
+            <div className="community-preview-actions"><span><IconHeart width={18} height={18} /> Curtir</span><span><IconMessageCircle width={18} height={18} /> Comentar</span></div>
+          </div>
+        </section>
+
+        <section className="community-intro-stats" aria-label="Possibilidades da comunidade">
+          <div><strong>Compartilhe</strong><span>fotos, vídeos e relatos</span></div>
+          <div><strong>Conheça</strong><span>outros viajantes</span></div>
+          <div><strong>Planeje</strong><span>sua próxima viagem</span></div>
         </section>
 
         <section className="community-intro-details" aria-labelledby="community-intro-details-title">
@@ -49,6 +66,11 @@ export function CommunityPage() {
               <span><IconUsers width={22} height={22} /></span>
               <h3>Encontrar ideias e pessoas</h3>
               <p>Explore o feed e descubra sugestões e experiências compartilhadas pela comunidade.</p>
+            </article>
+            <article>
+              <span><IconCamera width={22} height={22} /></span>
+              <h3>Publicar fotos e vídeos</h3>
+              <p>Mostre como é a entrada, o ambiente interno e os recursos disponíveis no local visitado.</p>
             </article>
           </div>
           <p className="community-intro-footer">
