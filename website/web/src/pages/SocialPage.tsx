@@ -312,12 +312,20 @@ export function SocialPage() {
     <div className="social-page">
       <Header />
       <main className="social-shell social-full-width">
+        <header className="social-page-heading">
+          <div>
+            <p className="social-eyebrow">TURISMO ACESSÍVEL, EM COMUNIDADE</p>
+            <h1>Comunidade TruAcess</h1>
+            <p>Compartilhe experiências, conheça viajantes e encontre inspiração para sua próxima viagem.</p>
+          </div>
+          <span className="social-community-count"><strong>{posts.length}</strong> publicações recentes</span>
+        </header>
         <section className="social-profile social-own-profile">
           {user?.profile_picture
             ? <img className="social-avatar social-avatar-image" src={user.profile_picture} alt="" />
             : <div className="social-avatar">{initials(user?.full_name || 'Sua comunidade')}</div>}
           <div className="social-profile-copy">
-            <p className="social-eyebrow">COMUNIDADE TRUACESS</p>
+            <p className="social-eyebrow">SEU PERFIL</p>
             <h1>{user?.full_name || 'Sua comunidade'}</h1>
             {user?.profile?.bio && <p className="social-profile-bio">{user.profile.bio}</p>}
             <div className="social-profile-links">
@@ -425,7 +433,7 @@ export function SocialPage() {
 
             {activeTab === 'posts' ? (
               <section className="social-feed" role="tabpanel">
-                <div className="social-section-heading"><p>FEED</p><h2>{selectedHashtag ? `Fotos com #${selectedHashtag}` : 'Publicações da comunidade'}</h2></div>
+                <div className="social-section-heading"><div><p>ACOMPANHE</p><h2>{selectedHashtag ? `Fotos com #${selectedHashtag}` : 'Publicações da comunidade'}</h2></div><span>{filteredPosts.length} {filteredPosts.length === 1 ? 'publicação' : 'publicações'}</span></div>
                 {loading ? <p role="status">Carregando publicações...</p> : filteredPosts.length ? filteredPosts.map((post) => (
                 <article className="social-post" key={post.id}>
                   <header>

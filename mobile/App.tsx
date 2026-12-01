@@ -3,9 +3,9 @@ import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import * as ImagePicker from 'expo-image-picker';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator,
+  ActivityIndicator as NativeActivityIndicator,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -14,8 +14,10 @@ import {
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
-  Text,
+  Text as NativeText,
   TextInput,
+  type TextProps,
+  type ActivityIndicatorProps,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -36,6 +38,17 @@ type UserProfile = {
   onboardingStep?: number;
 };
 type User = { id: number; email: string; full_name: string; user_type: 'TRAVELER' | 'BUSINESS'; profile?: UserProfile | null };
+type AccessibilityPreferences = {
+  enabled: boolean;
+  fontScale: number;
+  highContrast: boolean;
+  spacing: boolean;
+  simple: boolean;
+  reading: boolean;
+  reduceMotion: boolean;
+};
+type SingleTravelerQuestionKey = 'gender' | 'ageRange' | 'travelFrequency' | 'companionType';
+type MultiTravelerQuestionKey = 'disabilities' | 'interests' | 'accessibilityPreferences';
 type AccessibilityAnswer = 'yes' | 'no' | 'unsure';
 type AccessibilityAssessment = Record<string, AccessibilityAnswer>;
 type ReviewAccessibilityAnswer = 'yes' | 'partially' | 'no' | 'not_applicable';
@@ -105,7 +118,20 @@ type PlaceDetailsResponse = {
   };
 };
 type Screen = 'home' | 'login' | 'register' | 'placeForm';
-type MainTab = 'home' | 'explore' | 'favorites' | 'profile';
+type MainTab = 'home' | 'explore' | 'accessibility' | 'community' | 'favorites' | 'profile';
+type SocialPost = {
+  id: number;
+  author_name: string;
+  author_avatar?: string | null;
+  location?: string | null;
+  place_name?: string | null;
+  caption?: string | null;
+  hashtags: string[];
+  photos: Array<{ id: number; photo_url: string; media_type: 'IMAGE' | 'VIDEO' }>;
+  like_count: number;
+  comment_count: number;
+  liked: boolean;
+};
 type PlaceDraft = {
   establishment_name: string;
   category: string;
@@ -122,6 +148,132 @@ type PlaceDraft = {
   website: string;
   opening_hours: string;
 };
+
+const defaultAccessibilityPreferences: AccessibilityPreferences = {
+  enabled: false,
+  fontScale: 100,
+  highContrast: false,
+  spacing: false,
+  simple: false,
+  reading: false,
+  reduceMotion: false,
+};
+const singleTravelerQuestions: Array<{ key: SingleTravelerQuestionKey; title: string; options: Array<[string, string]> }> = [
+  { key: 'gender', title: 'Como você se identifica?', options: [['FEMALE', 'Mulher'], ['MALE', 'Homem'], ['OTHER', 'Outro'], ['PREFER_NOT_SAY', 'Prefiro não dizer']] },
+  { key: 'ageRange', title: 'Qual é a sua faixa etária?', options: [['18-24', '18 a 24'], ['25-34', '25 a 34'], ['35-44', '35 a 44'], ['45-54', '45 a 54'], ['55+', '55 ou mais'], ['PREFER_NOT_SAY', 'Prefiro não informar']] },
+  { key: 'travelFrequency', title: 'Com que frequência você viaja?', options: [['RARELY', 'Raramente'], ['SOMETIMES', 'Às vezes'], ['OFTEN', 'Frequentemente'], ['ALWAYS', 'Sempre que possível']] },
+  { key: 'companionType', title: 'Como você costuma viajar?', options: [['ALONE', 'Sozinho(a)'], ['COUPLE', 'Com parceiro(a)'], ['FAMILY', 'Com família'], ['FRIENDS', 'Com amigos'], ['GROUP', 'Em grupo']] },
+];
+const multiTravelerQuestions: Array<{ key: MultiTravelerQuestionKey; title: string; options: Array<[string, string]> }> = [
+  { key: 'disabilities', title: 'Quais necessidades de acessibilidade devemos considerar?', options: [['PHYSICAL', 'Mobilidade reduzida'], ['VISUAL', 'Deficiência visual'], ['HEARING', 'Deficiência auditiva'], ['COGNITIVE', 'Deficiência cognitiva'], ['NEURODIVERGENT', 'Neurodivergente'], ['NONE', 'Nenhuma'], ['OTHER', 'Outra'], ['PREFER_NOT_SAY', 'Prefiro não informar']] },
+  { key: 'interests', title: 'Quais são seus interesses?', options: [['beach', 'Praias'], ['hotel', 'Hotéis'], ['museum', 'Museus'], ['restaurant', 'Restaurantes'], ['trail', 'Trilhas'], ['culture', 'Cultura'], ['nature', 'Natureza'], ['city', 'Cidades']] },
+  { key: 'accessibilityPreferences', title: 'O que ajuda você a aproveitar uma visita?', options: [['step_free_route', 'Rotas sem degraus'], ['accessible_restroom', 'Banheiro acessível'], ['braille_or_tactile', 'Braille ou informações táteis'], ['libras_or_captions', 'Libras ou legendas'], ['sensory_information', 'Informações sensoriais'], ['trained_staff', 'Equipe preparada']] },
+];
+
+type AccessibilityContextValue = {
+  preferences: AccessibilityPreferences;
+  updatePreferences: (patch: Partial<AccessibilityPreferences>) => void;
+  storageError: string;
+};
+
+const AccessibilityContext = createContext<AccessibilityContextValue | null>(null);
+
+function useAccessibilityPreferences() {
+  const context = useContext(AccessibilityContext);
+  if (!context) throw new Error('Preferências de acessibilidade indisponíveis.');
+  return context;
+}
+
+function AccessibilityProvider({ children }: { children: ReactNode }) {
+  const [preferences, setPreferences] = useState(defaultAccessibilityPreferences);
+  const [loaded, setLoaded] = useState(false);
+  const [storageError, setStorageError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    void AsyncStorage.getItem('TruAcessAccessibilityPreferences').then((value) => {
+      if (!value) return;
+      const saved = JSON.parse(value) as Partial<AccessibilityPreferences>;
+      if (active) {
+        setPreferences({
+          enabled: typeof saved.enabled === 'boolean' ? saved.enabled : defaultAccessibilityPreferences.enabled,
+          fontScale: typeof saved.fontScale === 'number' && saved.fontScale >= 80 && saved.fontScale <= 150 ? saved.fontScale : 100,
+          highContrast: saved.highContrast === true,
+          spacing: saved.spacing === true,
+          simple: saved.simple === true,
+          reading: saved.reading === true,
+          reduceMotion: saved.reduceMotion === true,
+        });
+      }
+    }).catch((error: unknown) => {
+      console.error('Erro ao carregar preferências de acessibilidade:', error);
+      if (active) setStorageError('Não foi possível carregar as preferências salvas neste dispositivo.');
+    }).finally(() => {
+      if (active) setLoaded(true);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    void AsyncStorage.setItem('TruAcessAccessibilityPreferences', JSON.stringify(preferences)).then(() => {
+      setStorageError('');
+    }).catch((error: unknown) => {
+      console.error('Erro ao salvar preferências de acessibilidade:', error);
+      setStorageError('As alterações foram aplicadas, mas não puderam ser salvas neste dispositivo.');
+    });
+  }, [loaded, preferences]);
+
+  const updatePreferences = (patch: Partial<AccessibilityPreferences>) => {
+    setPreferences((current) => ({ ...current, ...patch }));
+    setStorageError('');
+  };
+
+  return (
+    <AccessibilityContext.Provider value={{ preferences, updatePreferences, storageError }}>
+      {children}
+    </AccessibilityContext.Provider>
+  );
+}
+
+function Text(props: TextProps) {
+  const { preferences } = useAccessibilityPreferences();
+  const baseStyle = StyleSheet.flatten(props.style) || {};
+  const scale = preferences.enabled ? preferences.fontScale / 100 : 1;
+  const baseFontSize = typeof baseStyle.fontSize === 'number' ? baseStyle.fontSize : 14;
+  const originalColor = baseStyle.color;
+  const isWhite = typeof originalColor === 'string'
+    && (['#fff', '#ffffff', 'white'].includes(originalColor.toLowerCase()) || /^rgba?\(\s*255\s*,\s*255\s*,\s*255\b/i.test(originalColor));
+  const isReadable = preferences.enabled && preferences.reading;
+  const isSpaced = preferences.enabled && preferences.spacing;
+
+  return (
+    <NativeText
+      {...props}
+      style={[
+        baseStyle,
+        {
+          fontSize: baseFontSize * scale,
+          ...(isReadable || isSpaced
+            ? { lineHeight: (typeof baseStyle.lineHeight === 'number' ? baseStyle.lineHeight : baseFontSize * 1.4) * (isSpaced ? 1.2 : 1.1) }
+            : {}),
+          ...(isReadable ? { letterSpacing: (typeof baseStyle.letterSpacing === 'number' ? baseStyle.letterSpacing : 0) + 0.3 } : {}),
+          ...(preferences.enabled && preferences.highContrast && typeof originalColor === 'string'
+            ? { color: isWhite ? '#FFFFFF' : '#000000' }
+            : {}),
+        },
+      ]}
+    />
+  );
+}
+
+function ActivityIndicator(props: ActivityIndicatorProps) {
+  const { preferences } = useAccessibilityPreferences();
+  if (preferences.enabled && preferences.reduceMotion) {
+    return <NativeText accessibilityLabel="Carregando" style={{ color: '#475569', fontSize: 13, padding: 8 }}>Carregando…</NativeText>;
+  }
+  return <NativeActivityIndicator {...props} />;
+}
 
 const categories = [
   { value: '', label: 'Todos' },
@@ -217,12 +369,17 @@ const isFree = (price: number | null | undefined): boolean => {
   return price == null || price === 0 || price === 0.0;
 };
 
-export default function App() {
+function MobileApp() {
   const [screen, setScreen] = useState<Screen>('home');
   const [activeTab, setActiveTab] = useState<MainTab>('home');
+  const { preferences, updatePreferences, storageError } = useAccessibilityPreferences();
   const mainScrollRef = useRef<ScrollViewInstance>(null);
   const [user, setUser] = useState<User | null>(null);
   const [places, setPlaces] = useState<Place[]>([]);
+  const [communityPosts, setCommunityPosts] = useState<SocialPost[]>([]);
+  const [communityLoading, setCommunityLoading] = useState(false);
+  const [communityError, setCommunityError] = useState('');
+  const [communityRefreshKey, setCommunityRefreshKey] = useState(0);
   const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
   const [placeReviews, setPlaceReviews] = useState<PlaceReview[]>([]);
   const [reviewsLoading, setReviewsLoading] = useState(false);
@@ -274,6 +431,29 @@ export default function App() {
     if (user) void loadFavorites(user.id);
     else setFavorites([]);
   }, [user]);
+
+  useEffect(() => {
+    if (activeTab !== 'community') return;
+    let active = true;
+    setCommunityLoading(true);
+    setCommunityError('');
+    void SecureStore.getItemAsync('TruAcessToken')
+      .then((token) => api.get<{ posts: SocialPost[] }>('/social/posts', {
+        params: { limit: 30 },
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      }))
+      .then((response) => {
+        if (active) setCommunityPosts(response.data.posts);
+      })
+      .catch((loadError: unknown) => {
+        console.error('Erro ao carregar comunidade no aplicativo:', loadError);
+        if (active) setCommunityError('Não foi possível carregar as publicações. Tente novamente.');
+      })
+      .finally(() => {
+        if (active) setCommunityLoading(false);
+      });
+    return () => { active = false; };
+  }, [activeTab, communityRefreshKey]);
 
   useEffect(() => {
     const placeId = selectedPlace?.id;
@@ -614,6 +794,26 @@ export default function App() {
     }
   };
 
+  const toggleTravelerArray = (field: MultiTravelerQuestionKey, value: string) => {
+    setTravelerDraft((current) => {
+      const currentValues = current[field] || [];
+      const selected = currentValues.includes(value);
+      if (field === 'disabilities' && value === 'NONE') {
+        return { ...current, disabilities: selected ? [] : ['NONE'] };
+      }
+      if (field === 'disabilities' && value === 'PREFER_NOT_SAY') {
+        return { ...current, disabilities: selected ? [] : ['PREFER_NOT_SAY'] };
+      }
+      const filtered = field === 'disabilities'
+        ? currentValues.filter((item) => item !== 'NONE' && item !== 'PREFER_NOT_SAY')
+        : currentValues;
+      return {
+        ...current,
+        [field]: selected ? filtered.filter((item) => item !== value) : [...filtered, value],
+      };
+    });
+  };
+
   const openExplore = (selectedCategory = '') => {
     setActiveTab('explore');
     setShowFavorites(false);
@@ -632,6 +832,12 @@ export default function App() {
 
     if (tab === 'profile' && !user) {
       setNotice('Entre na sua conta para acessar seu perfil.');
+      setScreen('login');
+      return;
+    }
+
+    if (tab === 'community' && !user) {
+      setNotice('Entre na sua conta para acessar a comunidade.');
       setScreen('login');
       return;
     }
@@ -1418,7 +1624,144 @@ export default function App() {
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.keyboardView}>
         <ScrollView ref={mainScrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {activeTab === 'profile' && user ? (
+          {activeTab === 'accessibility' ? (
+            <View style={styles.accessibilityPage}>
+              <View style={styles.accessibilityPageHeading}>
+                <Text style={styles.mobileCommunityEyebrow}>PREFERÊNCIAS DO APLICATIVO</Text>
+                <Text style={styles.accessibilityPageTitle}>Acessibilidade</Text>
+                <Text style={styles.accessibilityPageDescription}>Ajuste a leitura e personalize seu perfil de viagem. Suas preferências ficam salvas neste dispositivo.</Text>
+              </View>
+              {storageError ? <View style={styles.errorBox}><Text style={styles.errorText}>{storageError}</Text></View> : null}
+              <View style={styles.accessibilitySettingsCard}>
+                <View style={styles.accessibilitySettingRow}>
+                  <View style={styles.accessibilitySettingCopy}>
+                    <Text style={styles.accessibilitySettingTitle}>Ativar ajustes de acessibilidade</Text>
+                    <Text style={styles.accessibilitySettingDescription}>Aplica suas preferências de leitura e visualização no aplicativo.</Text>
+                  </View>
+                  <Pressable
+                    onPress={() => updatePreferences({ enabled: !preferences.enabled })}
+                    accessibilityRole="switch"
+                    accessibilityLabel="Ativar ajustes de acessibilidade"
+                    accessibilityState={{ checked: preferences.enabled }}
+                    style={[styles.accessibilitySwitch, preferences.enabled && styles.accessibilitySwitchOn]}
+                  >
+                    <View style={[styles.accessibilitySwitchKnob, preferences.enabled && styles.accessibilitySwitchKnobOn]} />
+                  </Pressable>
+                </View>
+                <View style={styles.accessibilityFontRow}>
+                  <Text style={styles.accessibilitySettingTitle}>Tamanho do texto</Text>
+                  <View style={styles.accessibilityFontControls}>
+                    <Pressable
+                      onPress={() => updatePreferences({ enabled: true, fontScale: Math.max(80, preferences.fontScale - 10) })}
+                      accessibilityRole="button"
+                      accessibilityLabel="Diminuir tamanho do texto"
+                      style={styles.accessibilityFontButton}
+                    ><Text style={styles.accessibilityFontButtonText}>A−</Text></Pressable>
+                    <Text style={styles.accessibilityFontValue}>{preferences.fontScale}%</Text>
+                    <Pressable
+                      onPress={() => updatePreferences({ enabled: true, fontScale: Math.min(150, preferences.fontScale + 10) })}
+                      accessibilityRole="button"
+                      accessibilityLabel="Aumentar tamanho do texto"
+                      style={styles.accessibilityFontButton}
+                    ><Text style={styles.accessibilityFontButtonText}>A+</Text></Pressable>
+                  </View>
+                </View>
+                {([
+                  ['highContrast', 'Alto contraste', 'Aumenta o contraste do texto.'],
+                  ['spacing', 'Mais espaçamento', 'Amplia o espaço entre linhas.'],
+                  ['simple', 'Interface simples', 'Oculta elementos decorativos da tela inicial.'],
+                  ['reading', 'Facilidade de leitura', 'Aumenta o espaçamento das letras.'],
+                  ['reduceMotion', 'Reduzir movimentos', 'Substitui indicadores animados por texto.'],
+                ] as const).map(([key, title, description]) => (
+                  <View key={key} style={styles.accessibilitySettingRow}>
+                    <View style={styles.accessibilitySettingCopy}>
+                      <Text style={styles.accessibilitySettingTitle}>{title}</Text>
+                      <Text style={styles.accessibilitySettingDescription}>{description}</Text>
+                    </View>
+                    <Pressable
+                      onPress={() => updatePreferences({ enabled: true, [key]: !preferences[key] })}
+                      accessibilityRole="switch"
+                      accessibilityLabel={title}
+                      accessibilityState={{ checked: preferences[key] }}
+                      style={[styles.accessibilitySwitch, preferences[key] && styles.accessibilitySwitchOn]}
+                    >
+                      <View style={[styles.accessibilitySwitchKnob, preferences[key] && styles.accessibilitySwitchKnobOn]} />
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+
+              {user?.user_type === 'TRAVELER' ? (
+                <View style={styles.accessibilitySettingsCard}>
+                  <Text style={styles.accessibilityQuestionnaireTitle}>Questionário do viajante</Text>
+                  <Text style={styles.accessibilitySettingDescription}>Atualize suas respostas quando quiser. Elas ajudam a personalizar as recomendações de lugares.</Text>
+                  {singleTravelerQuestions.map((question) => (
+                    <View key={question.key} style={styles.accessibilityQuestion}>
+                      <Text style={styles.mobileQuestionText}>{question.title}</Text>
+                      <View style={styles.formChoiceWrap}>
+                        {question.options.map(([value, label]) => {
+                          const selected = travelerDraft[question.key] === value;
+                          return (
+                            <Pressable
+                              key={value}
+                              onPress={() => setTravelerDraft((current) => ({ ...current, [question.key]: value }))}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected }}
+                              style={[styles.formChoice, selected && styles.formChoiceActive]}
+                            >
+                              <Text style={[styles.formChoiceText, selected && styles.formChoiceTextActive]}>{label}</Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  ))}
+                  {multiTravelerQuestions.map((question) => (
+                    <View key={question.key} style={styles.accessibilityQuestion}>
+                      <Text style={styles.mobileQuestionText}>{question.title}</Text>
+                      <View style={styles.formChoiceWrap}>
+                        {question.options.map(([value, label]) => {
+                          const selected = travelerDraft[question.key]?.includes(value) || false;
+                          return (
+                            <Pressable
+                              key={value}
+                              onPress={() => toggleTravelerArray(question.key, value)}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected }}
+                              style={[styles.formChoice, selected && styles.formChoiceActive]}
+                            >
+                              <Text style={[styles.formChoiceText, selected && styles.formChoiceTextActive]}>{label}</Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  ))}
+                  {linkedError ? <View style={styles.errorBox}><Text style={styles.errorText}>{linkedError}</Text></View> : null}
+                  {notice ? <View style={styles.noticeBox}><Text style={styles.noticeText}>{notice}</Text></View> : null}
+                  <Pressable onPress={() => void saveTravelerProfile()} disabled={loading} style={[styles.profileActionButton, loading && styles.disabledBtn]}>
+                    <Text style={styles.profileActionButtonText}>{loading ? 'Salvando...' : 'Salvar questionário'}</Text>
+                  </Pressable>
+                </View>
+              ) : user?.user_type === 'BUSINESS' ? (
+                <View style={styles.accessibilitySettingsCard}>
+                  <Text style={styles.accessibilityQuestionnaireTitle}>Questionário do estabelecimento</Text>
+                  <Text style={styles.accessibilitySettingDescription}>As informações de acessibilidade são preenchidas para cada local cadastrado.</Text>
+                  <Pressable onPress={() => handleTabPress('profile')} style={styles.profileActionButton}>
+                    <Text style={styles.profileActionButtonText}>Abrir meus estabelecimentos</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={styles.accessibilitySettingsCard}>
+                  <Text style={styles.accessibilityQuestionnaireTitle}>Questionário do viajante</Text>
+                  <Text style={styles.accessibilitySettingDescription}>Entre na sua conta para preencher e salvar suas preferências de viagem. Os ajustes deste dispositivo continuam disponíveis sem login.</Text>
+                  <Pressable onPress={() => { setError(''); setScreen('login'); }} style={styles.profileActionButton}>
+                    <Text style={styles.profileActionButtonText}>Entrar para responder</Text>
+                  </Pressable>
+                </View>
+              )}
+            </View>
+          ) : activeTab === 'profile' && user ? (
             <View style={styles.profilePanel}>
               {notice ? <View style={styles.noticeBox}><Text style={styles.noticeText}>{notice}</Text></View> : null}
               {error ? <View style={styles.errorBox}><Text style={styles.errorText}>{error}</Text></View> : null}
@@ -1597,11 +1940,11 @@ export default function App() {
                   <Text style={styles.homeLandingButtonText}>Explorar destinos</Text>
                   <Ionicons name="arrow-forward" size={18} color="#052659" />
                 </Pressable>
-                <View style={styles.homeLandingFeatures}>
+                {!(preferences.enabled && preferences.simple) && <View style={styles.homeLandingFeatures}>
                   <View style={styles.homeLandingFeature}><Ionicons name="accessibility-outline" size={17} color="#7DE4E0" /><Text style={styles.homeLandingFeatureText}>Acessibilidade</Text></View>
                   <View style={styles.homeLandingFeature}><Ionicons name="information-circle-outline" size={17} color="#7DE4E0" /><Text style={styles.homeLandingFeatureText}>Informações claras</Text></View>
                   <View style={styles.homeLandingFeature}><Ionicons name="people-outline" size={17} color="#7DE4E0" /><Text style={styles.homeLandingFeatureText}>Experiências reais</Text></View>
-                </View>
+                </View>}
               </View>
 
               <View style={styles.homeSectionHeading}>
@@ -1668,6 +2011,56 @@ export default function App() {
                   </Pressable>
                 </View>
               )}
+            </View>
+          ) : activeTab === 'community' ? (
+            <View style={styles.mobileCommunity}>
+              <View style={styles.mobileCommunityHeading}>
+                <Text style={styles.mobileCommunityEyebrow}>TURISMO ACESSÍVEL, EM COMUNIDADE</Text>
+                <Text style={styles.mobileCommunityTitle}>Comunidade TruAcess</Text>
+                <Text style={styles.mobileCommunityDescription}>Experiências reais e inspiração para viajar com mais autonomia.</Text>
+              </View>
+              {communityLoading ? <ActivityIndicator color="#087F8C" size="large" style={styles.spinner} /> : null}
+              {communityError ? (
+                <View style={styles.errorBox}>
+                  <Text style={styles.errorText}>{communityError}</Text>
+                  <Pressable onPress={() => setCommunityRefreshKey((current) => current + 1)} style={styles.mobileCommunityRetry}><Text style={styles.mobileCommunityRetryText}>Tentar novamente</Text></Pressable>
+                </View>
+              ) : null}
+              {!communityLoading && !communityError && communityPosts.length === 0 ? (
+                <View style={styles.mobileCommunityEmpty}>
+                  <Ionicons name="people-outline" size={34} color="#087F8C" />
+                  <Text style={styles.mobileCommunityEmptyTitle}>Ainda não há publicações</Text>
+                  <Text style={styles.mobileCommunityEmptyText}>Quando a comunidade compartilhar experiências, elas aparecerão aqui.</Text>
+                </View>
+              ) : null}
+              {communityPosts.map((post) => {
+                const firstPhoto = post.photos[0];
+                const initials = post.author_name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
+                return (
+                  <View key={post.id} style={styles.mobileCommunityPost}>
+                    <View style={styles.mobileCommunityPostHeader}>
+                      {post.author_avatar
+                        ? <Image source={{ uri: post.author_avatar }} style={styles.mobileCommunityAvatar} />
+                        : <View style={styles.mobileCommunityAvatarFallback}><Text style={styles.mobileCommunityAvatarText}>{initials}</Text></View>}
+                      <View style={styles.mobileCommunityPostIdentity}>
+                        <Text style={styles.mobileCommunityAuthor}>{post.author_name}</Text>
+                        {(post.location || post.place_name) ? <Text style={styles.mobileCommunityLocation}>{post.location || post.place_name}</Text> : null}
+                      </View>
+                    </View>
+                    {firstPhoto ? (
+                      firstPhoto.media_type === 'VIDEO'
+                        ? <View style={styles.mobileCommunityVideo}><Ionicons name="play-circle-outline" size={44} color="#FFF" /><Text style={styles.mobileCommunityVideoText}>Vídeo publicado</Text></View>
+                        : <Image source={{ uri: firstPhoto.photo_url }} style={styles.mobileCommunityImage} resizeMode="cover" />
+                    ) : null}
+                    {post.caption ? <Text style={styles.mobileCommunityCaption}>{post.caption}</Text> : null}
+                    {post.hashtags.length ? <Text style={styles.mobileCommunityHashtags}>{post.hashtags.map((tag) => `#${tag}`).join('  ')}</Text> : null}
+                    <View style={styles.mobileCommunityPostFooter}>
+                      <View style={styles.mobileCommunityMetric}><Ionicons name="heart-outline" size={18} color="#64748B" /><Text style={styles.mobileCommunityMetricText}>{post.like_count} curtidas</Text></View>
+                      <View style={styles.mobileCommunityMetric}><Ionicons name="chatbubble-outline" size={18} color="#64748B" /><Text style={styles.mobileCommunityMetricText}>{post.comment_count} comentários</Text></View>
+                    </View>
+                  </View>
+                );
+              })}
             </View>
           ) : (
             <>
@@ -1775,6 +2168,14 @@ export default function App() {
           <Ionicons name={activeTab === 'explore' ? 'search' : 'search-outline'} size={20} color={activeTab === 'explore' ? '#087F8C' : '#94A3B8'} />
           <Text style={[styles.bottomNavLabel, activeTab === 'explore' && styles.bottomNavLabelActive]}>Explorar</Text>
         </Pressable>
+        <Pressable onPress={() => handleTabPress('accessibility')} style={styles.bottomNavItem} accessibilityRole="button" accessibilityLabel="Acessibilidade">
+          <Ionicons name={activeTab === 'accessibility' ? 'accessibility' : 'accessibility-outline'} size={20} color={activeTab === 'accessibility' ? '#087F8C' : '#94A3B8'} />
+          <Text style={[styles.bottomNavLabel, activeTab === 'accessibility' && styles.bottomNavLabelActive]}>Acesso</Text>
+        </Pressable>
+        <Pressable onPress={() => handleTabPress('community')} style={styles.bottomNavItem} accessibilityRole="button" accessibilityLabel="Comunidade">
+          <Ionicons name={activeTab === 'community' ? 'people' : 'people-outline'} size={20} color={activeTab === 'community' ? '#087F8C' : '#94A3B8'} />
+          <Text style={[styles.bottomNavLabel, activeTab === 'community' && styles.bottomNavLabelActive]}>Comunidade</Text>
+        </Pressable>
         <Pressable onPress={() => handleTabPress('favorites')} style={styles.bottomNavItem} accessibilityRole="button" accessibilityLabel="Favoritos">
           <Ionicons name={activeTab === 'favorites' ? 'heart' : 'heart-outline'} size={20} color={activeTab === 'favorites' ? '#087F8C' : '#94A3B8'} />
           <Text style={[styles.bottomNavLabel, activeTab === 'favorites' && styles.bottomNavLabelActive]}>Favoritos</Text>
@@ -1788,11 +2189,19 @@ export default function App() {
   );
 }
 
+export default function App() {
+  return (
+    <AccessibilityProvider>
+      <MobileApp />
+    </AccessibilityProvider>
+  );
+}
+
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F8FAFC' },
   keyboardView: { flex: 1 },
-  header: { height: 60, paddingHorizontal: 20, backgroundColor: '#FFF', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
-  brand: { color: '#052659', fontSize: 22, fontWeight: '800' },
+  header: { height: 68, paddingHorizontal: 20, backgroundColor: '#FFF', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
+  brand: { color: '#052659', fontSize: 26, fontWeight: '800' },
   brandAccent: { color: '#2AC2D2' },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   userName: { color: '#052659', fontSize: 14, fontWeight: '600' },
@@ -1832,6 +2241,52 @@ const styles = StyleSheet.create({
     color: '#052659',
     fontWeight: '800',
   },
+  accessibilityPage: { gap: 14, paddingBottom: 16 },
+  accessibilityPageHeading: { gap: 5, marginBottom: 2 },
+  accessibilityPageTitle: { color: '#052659', fontSize: 25, fontWeight: '800' },
+  accessibilityPageDescription: { color: '#526579', fontSize: 13, lineHeight: 19 },
+  accessibilitySettingsCard: { gap: 10, padding: 15, borderRadius: 15, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#DCE5EF' },
+  accessibilitySettingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#DCE5EF' },
+  accessibilitySettingCopy: { flex: 1, gap: 3 },
+  accessibilitySettingTitle: { color: '#052659', fontSize: 14, fontWeight: '700' },
+  accessibilitySettingDescription: { color: '#64748B', fontSize: 12, lineHeight: 17 },
+  accessibilitySwitch: { width: 48, height: 28, justifyContent: 'center', padding: 3, borderRadius: 14, backgroundColor: '#CBD5E1' },
+  accessibilitySwitchOn: { backgroundColor: '#087F8C' },
+  accessibilitySwitchKnob: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#FFF' },
+  accessibilitySwitchKnobOn: { alignSelf: 'flex-end' },
+  accessibilityFontRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#DCE5EF' },
+  accessibilityFontControls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  accessibilityFontButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#E8F7F7' },
+  accessibilityFontButtonText: { color: '#052659', fontSize: 16, fontWeight: '800' },
+  accessibilityFontValue: { minWidth: 42, color: '#052659', fontSize: 13, fontWeight: '700', textAlign: 'center' },
+  accessibilityQuestionnaireTitle: { color: '#052659', fontSize: 18, fontWeight: '800' },
+  accessibilityQuestion: { paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#DCE5EF' },
+  mobileCommunity: { gap: 14, paddingBottom: 12 },
+  mobileCommunityHeading: { gap: 6, marginBottom: 4, padding: 18, borderRadius: 18, backgroundColor: '#E8F7F7' },
+  mobileCommunityEyebrow: { color: '#087F8C', fontSize: 10, fontWeight: '900', letterSpacing: 1.1 },
+  mobileCommunityTitle: { color: '#052659', fontSize: 24, fontWeight: '800' },
+  mobileCommunityDescription: { color: '#526579', fontSize: 14, lineHeight: 21 },
+  mobileCommunityPost: { overflow: 'hidden', borderWidth: 1, borderColor: '#E1E9EF', borderRadius: 16, backgroundColor: '#FFF' },
+  mobileCommunityPostHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 },
+  mobileCommunityAvatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#E8F7F7' },
+  mobileCommunityAvatarFallback: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 21, backgroundColor: '#087F8C' },
+  mobileCommunityAvatarText: { color: '#FFF', fontSize: 14, fontWeight: '800' },
+  mobileCommunityPostIdentity: { flex: 1, gap: 2 },
+  mobileCommunityAuthor: { color: '#052659', fontSize: 14, fontWeight: '800' },
+  mobileCommunityLocation: { color: '#64748B', fontSize: 12 },
+  mobileCommunityImage: { width: '100%', height: 280, backgroundColor: '#E2E8F0' },
+  mobileCommunityVideo: { height: 220, alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#052659' },
+  mobileCommunityVideoText: { color: '#FFF', fontSize: 13, fontWeight: '700' },
+  mobileCommunityCaption: { paddingHorizontal: 14, paddingTop: 12, color: '#334155', fontSize: 14, lineHeight: 21 },
+  mobileCommunityHashtags: { paddingHorizontal: 14, paddingTop: 8, color: '#087F8C', fontSize: 12, fontWeight: '700' },
+  mobileCommunityPostFooter: { flexDirection: 'row', gap: 18, padding: 14 },
+  mobileCommunityMetric: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  mobileCommunityMetricText: { color: '#64748B', fontSize: 12, fontWeight: '600' },
+  mobileCommunityEmpty: { alignItems: 'center', gap: 8, padding: 26, borderWidth: 1, borderColor: '#DCE8EE', borderRadius: 16, backgroundColor: '#FFF' },
+  mobileCommunityEmptyTitle: { color: '#052659', fontSize: 16, fontWeight: '800', textAlign: 'center' },
+  mobileCommunityEmptyText: { color: '#64748B', fontSize: 13, lineHeight: 20, textAlign: 'center' },
+  mobileCommunityRetry: { alignSelf: 'flex-start', marginTop: 10 },
+  mobileCommunityRetryText: { color: '#052659', fontSize: 13, fontWeight: '700' },
   profilePanel: {
     flex: 1,
     alignItems: 'center',

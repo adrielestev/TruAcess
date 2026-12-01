@@ -51,10 +51,6 @@ export function HomePage() {
           <p className="home-hero-eyebrow"><span aria-hidden="true" /> SUA PRÓXIMA AVENTURA COMEÇA AQUI</p>
           <h1>Viajar do seu jeito <span>começa aqui.</span></h1>
           <p className="home-hero-description">Descubra lugares incríveis, confira informações de acessibilidade e escolha seu próximo passeio com mais confiança.</p>
-          <div className="home-hero-actions">
-            <Link to="/destinos" className="home-primary-action">Quero explorar</Link>
-            <Link to="/comunidade" className="home-secondary-action">Ver histórias da comunidade</Link>
-          </div>
           <div className="home-hero-facts" aria-label="Informações sobre a TruAcess">
             <span><strong>{loading ? '—' : places.length}</strong><small>locais para explorar</small></span>
             <span><strong>{loading ? '—' : uniqueCategories.length}</strong><small>categorias de lugares</small></span>
@@ -173,41 +169,29 @@ export function HomePage() {
               <Link to="/" className="logo">
                 <span className="tru">Tru</span><span className="access">Acess</span>
               </Link>
-              <p className="footer-tagline">Viagens Acessíveis, Redefinidas.</p>
-              <div className="footer-minimal-icons">
-                <a href="#" aria-label="Facebook">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
-                </a>
-                <a href="#" aria-label="Instagram">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
-                </a>
-                <a href="#" aria-label="LinkedIn">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg>
-                </a>
-                <a href="#" aria-label="Twitter">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 3a10.9 10.9 0 0 1-3.14 1.53 4.48 4.48 0 0 0-7.86 3v1A10.66 10.66 0 0 1 3 4s-4 9 5 13a11.64 11.64 0 0 1-7 2c9 5 20 0 20-11.5a4.5 4.5 0 0 0-.08-.83A7.72 7.72 0 0 0 23 3z"/></svg>
-                </a>
-              </div>
+              <p className="footer-tagline">Viagens acessíveis com mais autonomia e confiança.</p>
+              <p className="footer-description">Encontre informações de acessibilidade e relatos de viajantes para planejar cada passeio com mais clareza.</p>
             </div>
             <div>
-              <h4>Navegação</h4>
+              <h4>Explore</h4>
               <ul>
                 <li><Link to="/">Início</Link></li>
                 <li><Link to="/destinos">Destinos</Link></li>
-                <li><Link to="/sobre">Sobre Nós</Link></li>
+                <li><Link to="/comunidade">Comunidade</Link></li>
+                <li><Link to="/sobre">Sobre a TruAcess</Link></li>
               </ul>
             </div>
             <div>
-              <h4>Recursos</h4>
+              <h4>Sua conta</h4>
               <ul>
-                <li><Link to="/faq">FAQ</Link></li>
-                <li><Link to="/contato">Contato</Link></li>
-                <li><Link to="/termos">Termos</Link></li>
+                <li><Link to="/login">Entrar</Link></li>
+                <li><Link to="/register">Criar conta</Link></li>
+                <li><Link to="/onboarding">Preferências de acessibilidade</Link></li>
               </ul>
             </div>
           </div>
           <div className="footer-bottom">
-            <p>© 2026 TruAcess</p>
+            <p>© 2026 TruAcess · Turismo acessível com informação e autonomia.</p>
           </div>
         </div>
       </footer>

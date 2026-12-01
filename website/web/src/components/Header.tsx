@@ -20,13 +20,12 @@ export function Header() {
           <span className="logo-mark" aria-hidden="true">
             <img src="/images/truacess-mark.png" alt="" />
           </span>
-          <span className="tru">Tru</span>
-          <span className="access">Acess</span>
+          <span className="logo-name"><span className="tru">Tru</span><span className="access">Acess</span></span>
         </Link>
         <nav className={`nav${menuOpen ? ' nav-open' : ''}`}>
           <NavLink to="/" end className="nav-link" onClick={() => setMenuOpen(false)}>Início</NavLink>
           <NavLink to="/destinos" className="nav-link" onClick={() => setMenuOpen(false)}>Destinos</NavLink>
-          {user && <NavLink to="/comunidade" className="nav-link" onClick={() => setMenuOpen(false)}>Comunidade</NavLink>}
+          <NavLink to="/comunidade" className="nav-link" onClick={() => setMenuOpen(false)}>Comunidade</NavLink>
           {user?.user_type === 'BUSINESS' && (
             <NavLink to="/dashboard" className="nav-link" onClick={() => setMenuOpen(false)}>Painel</NavLink>
           )}
