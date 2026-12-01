@@ -7,6 +7,7 @@ function linkedAccountDetails(user) {
   return {
     id: user.id,
     full_name: user.full_name,
+    nickname: user.nickname,
     email: user.email,
     user_type: user.user_type,
     profile_picture: user.profile_picture
@@ -49,7 +50,7 @@ export async function getProfile(req, res, next) {
   try {
     const user = await db('users')
       .where({ id: req.user.id })
-      .select('id', 'full_name', 'email', 'user_type', 'profile_picture', 'email_verified', 'profile_data', 'created_at', 'updated_at')
+      .select('id', 'full_name', 'nickname', 'email', 'user_type', 'profile_picture', 'email_verified', 'profile_data', 'created_at', 'updated_at')
       .first();
 
     if (!user) {
@@ -98,10 +99,16 @@ export async function getMyComments(req, res, next) {
  */
 export async function updateProfile(req, res, next) {
   try {
-    const { full_name, profile_picture, profile } = req.body;
+    const { full_name, nickname, profile_picture, profile } = req.body;
 
     const updateData = {};
     if (full_name !== undefined) updateData.full_name = full_name?.trim() || null;
+    if (nickname !== undefined) {
+      if (typeof nickname !== 'string' || nickname.length > 50) {
+        throw new AppError('O apelido deve ter até 50 caracteres.', 400);
+      }
+      updateData.nickname = nickname.trim() || null;
+    }
     if (profile_picture !== undefined) updateData.profile_picture = profile_picture?.trim() || null;
     if (profile !== undefined) {
       if (!profile || typeof profile !== 'object' || Array.isArray(profile)) {
@@ -138,7 +145,7 @@ export async function updateProfile(req, res, next) {
 
     const updatedUser = await db('users')
       .where({ id: req.user.id })
-      .select('id', 'full_name', 'email', 'user_type', 'profile_picture', 'email_verified', 'profile_data', 'updated_at')
+      .select('id', 'full_name', 'nickname', 'email', 'user_type', 'profile_picture', 'email_verified', 'profile_data', 'updated_at')
       .first();
     const { profile_data: _profileData, ...safeUser } = updatedUser;
 
@@ -158,7 +165,7 @@ export async function getLinkedAccount(req, res, next) {
     try {
       const linkedUserId = await findLinkedAccountId(db, req.user.id);
       const account = linkedUserId
-        ? await db('users').where({ id: linkedUserId }).first('id', 'full_name', 'email', 'user_type', 'profile_picture')
+        ? await db('users').where({ id: linkedUserId }).first('id', 'full_name', 'nickname', 'email', 'user_type', 'profile_picture')
         : null;
       return res.status(200).json({ account: account ? linkedAccountDetails(account) : null });
     } catch (error) {

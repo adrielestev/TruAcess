@@ -44,6 +44,12 @@ type PlaceForm = {
   phone: string;
   website: string;
   opening_hours: string;
+  postal_code: string;
+  map_url: string;
+  price_range: string;
+  audience: string;
+  services: string;
+  payment_methods: string;
 };
 
 const emptyForm: PlaceForm = {
@@ -61,6 +67,12 @@ const emptyForm: PlaceForm = {
   phone: '',
   website: '',
   opening_hours: '',
+  postal_code: '',
+  map_url: '',
+  price_range: '',
+  audience: '',
+  services: '',
+  payment_methods: '',
 };
 
 const answerOptions: Array<{ value: AccessibilityAnswer; label: string }> = [
@@ -120,6 +132,12 @@ export function PlaceManagementPage() {
           phone: place.phone || '',
           website: place.website || '',
           opening_hours: place.opening_hours || '',
+          postal_code: place.postal_code || '',
+          map_url: place.map_url || '',
+          price_range: place.price_range || '',
+          audience: place.audience || '',
+          services: place.services || '',
+          payment_methods: place.payment_methods || '',
         });
         setAssessment(place.accessibility_assessment || {});
         setExistingPhotos(place.photos || []);
@@ -313,22 +331,22 @@ export function PlaceManagementPage() {
                 <textarea rows={4} value={form.description} onChange={(event) => updateForm('description', event.target.value)} />
               </label>
               <label className="place-form-field">CEP
-                <input inputMode="numeric" placeholder="00000-000" />
+                <input inputMode="numeric" placeholder="00000-000" value={form.postal_code} onChange={(event) => updateForm('postal_code', event.target.value)} />
               </label>
               <label className="place-form-field">Link do mapa
-                <input type="url" placeholder="https://maps.google.com/..." />
+                <input type="url" placeholder="https://maps.google.com/..." value={form.map_url} onChange={(event) => updateForm('map_url', event.target.value)} />
               </label>
               <label className="place-form-field">Faixa de preço
-                <select><option value="">Selecione</option><option>Gratuito</option><option>Econômico</option><option>Moderado</option><option>Premium</option></select>
+                <select value={form.price_range} onChange={(event) => updateForm('price_range', event.target.value)}><option value="">Selecione</option><option>Gratuito</option><option>Econômico</option><option>Moderado</option><option>Premium</option></select>
               </label>
               <label className="place-form-field">Público atendido
-                <select><option value="">Selecione</option><option>Famílias</option><option>Casais</option><option>Grupos</option><option>Individual</option><option>Todos os públicos</option></select>
+                <select value={form.audience} onChange={(event) => updateForm('audience', event.target.value)}><option value="">Selecione</option><option>Famílias</option><option>Casais</option><option>Grupos</option><option>Individual</option><option>Todos os públicos</option></select>
               </label>
               <label className="place-form-field place-form-wide">Serviços e diferenciais
-                <textarea rows={3} placeholder="Ex.: reserva, entrega, estacionamento, tours guiados, pagamento por app..." />
+                <textarea rows={3} placeholder="Ex.: reserva, entrega, estacionamento, tours guiados, pagamento por app..." value={form.services} onChange={(event) => updateForm('services', event.target.value)} />
               </label>
               <label className="place-form-field place-form-wide">Formas de pagamento
-                <input placeholder="Dinheiro, cartão, Pix, vale-alimentação..." />
+                <input placeholder="Dinheiro, cartão, Pix, vale-alimentação..." value={form.payment_methods} onChange={(event) => updateForm('payment_methods', event.target.value)} />
               </label>
             </div>
           </section>

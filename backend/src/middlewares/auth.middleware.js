@@ -45,7 +45,7 @@ export async function authenticateToken(req, res, next) {
     // Buscar usuário no banco
     const user = await db('users')
       .where({ id: decoded.id })
-      .select('id', 'full_name', 'email', 'user_type', 'email_verified', 'profile_picture', 'profile_data')
+      .select('id', 'full_name', 'nickname', 'email', 'user_type', 'email_verified', 'profile_picture', 'profile_data')
       .first();
 
     if (!user) {

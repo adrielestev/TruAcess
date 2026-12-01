@@ -30,6 +30,12 @@ export interface UserProfile {
     reading?: boolean;
     reduceMotion?: boolean;
   };
+  businessPostalCode?: string;
+  businessMapUrl?: string;
+  businessPriceRange?: string;
+  businessAudience?: string;
+  businessServices?: string;
+  businessPaymentMethods?: string;
 }
 
 export interface User {
@@ -59,6 +65,12 @@ export interface Place {
   phone?: string | null;
   website?: string | null;
   opening_hours?: string | null;
+  postal_code?: string | null;
+  map_url?: string | null;
+  price_range?: string | null;
+  audience?: string | null;
+  services?: string | null;
+  payment_methods?: string | null;
   accessibility_assessment?: Record<string, 'yes' | 'no' | 'unsure'> | null;
   average_rating?: number | null;
   total_reviews?: number;

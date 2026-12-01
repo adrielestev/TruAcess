@@ -300,6 +300,12 @@ export async function createPlace(req, res, next) {
       phone,
       website,
       opening_hours,
+      postal_code,
+      map_url,
+      price_range,
+      audience,
+      services,
+      payment_methods,
       accessibility_assessment: rawAssessment,
       has_access_ramp,
       has_adapted_bathroom,
@@ -359,6 +365,12 @@ export async function createPlace(req, res, next) {
       phone: phone?.trim() || null,
       website: website?.trim() || null,
       opening_hours: opening_hours?.trim() || null,
+      postal_code: postal_code?.trim() || null,
+      map_url: map_url?.trim() || null,
+      price_range: price_range?.trim() || null,
+      audience: audience?.trim() || null,
+      services: services?.trim() || null,
+      payment_methods: payment_methods?.trim() || null,
       accessibility_assessment: assessment ? JSON.stringify(assessment) : null,
       ...accessibilityFlags
     });
@@ -395,6 +407,12 @@ export async function updatePlace(req, res, next) {
       phone,
       website,
       opening_hours,
+      postal_code,
+      map_url,
+      price_range,
+      audience,
+      services,
+      payment_methods,
       accessibility_assessment: rawAssessment,
       has_access_ramp,
       has_adapted_bathroom,
@@ -433,6 +451,12 @@ export async function updatePlace(req, res, next) {
     if (phone !== undefined) updateData.phone = phone.trim() || null;
     if (website !== undefined) updateData.website = website.trim() || null;
     if (opening_hours !== undefined) updateData.opening_hours = opening_hours.trim() || null;
+    if (postal_code !== undefined) updateData.postal_code = postal_code.trim() || null;
+    if (map_url !== undefined) updateData.map_url = map_url.trim() || null;
+    if (price_range !== undefined) updateData.price_range = price_range.trim() || null;
+    if (audience !== undefined) updateData.audience = audience.trim() || null;
+    if (services !== undefined) updateData.services = services.trim() || null;
+    if (payment_methods !== undefined) updateData.payment_methods = payment_methods.trim() || null;
 
     const toBinary = (val) => (val === '1' || val === 'true' || val === true || val === 1 ? 1 : 0);
 

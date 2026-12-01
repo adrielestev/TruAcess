@@ -80,6 +80,7 @@ export function DashboardPage() {
     !place.city?.trim() && 'Cidade',
     !place.country?.trim() && 'País',
   ].filter((field): field is string => Boolean(field));
+  const businessProfileMissing = !user?.profile?.businessCategory?.trim() || !user?.profile?.businessCity?.trim();
 
   if (user?.user_type !== 'BUSINESS') {
     return (
@@ -113,11 +114,11 @@ export function DashboardPage() {
 
         {error && <div role="alert" style={{ background: '#FEF2F2', color: '#991B1B', padding: 16, borderRadius: 12, marginBottom: 24 }}>{error} <button onClick={() => void loadDashboard()}>Tentar novamente</button></div>}
 
-        {places.length === 0 ? (
+        {businessProfileMissing ? (
           <section style={{ ...cardStyle, marginBottom: 24, border: '1px solid #FDE68A', background: '#FFFBEB' }}>
             <h2 style={{ margin: '0 0 8px', color: '#92400E', fontSize: 'calc(18px * var(--a11y-font-scale, 1))' }}>Perfil do estabelecimento incompleto</h2>
-            <p style={{ margin: '0 0 16px', color: '#78350F' }}>Cadastre seu primeiro estabelecimento para adicionar as informações comerciais e de acessibilidade.</p>
-            <Link to="/register-place" className="btn-plan" style={{ display: 'inline-block', background: '#087F8C' }}>Completar perfil do estabelecimento</Link>
+            <p style={{ margin: '0 0 16px', color: '#78350F' }}>Informe a categoria e a cidade da empresa antes de cadastrar os locais.</p>
+            <Link to="/perfil?edit=1" className="btn-plan" style={{ display: 'inline-block', background: '#087F8C' }}>Completar perfil do estabelecimento</Link>
           </section>
         ) : places.some((place) => placeMissingFields(place).length > 0) ? (
           <section style={{ ...cardStyle, marginBottom: 24, border: '1px solid #FDE68A', background: '#FFFBEB' }}>

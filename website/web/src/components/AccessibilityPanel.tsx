@@ -5,16 +5,38 @@ const key = '@TruAcess:a11y';
 
 export function AccessibilityPanel() {
   const { user, updateUserProfile } = useAuth();
+  return <AccessibilityPanelContent key={user?.id ?? 'guest'} user={user} updateUserProfile={updateUserProfile} />;
+}
+
+function AccessibilityPanelContent({
+  user,
+  updateUserProfile,
+}: {
+  user: ReturnType<typeof useAuth>['user'];
+  updateUserProfile: ReturnType<typeof useAuth>['updateUserProfile'];
+}) {
   const [open, setOpen] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [settings, setSettings] = useState(() => {
-    try { return { enabled: false, fontScale: 100, highContrast: false, spacing: false, simple: false, reading: false, reduceMotion: false, ...(JSON.parse(localStorage.getItem(key) || '{}') as object) }; }
-    catch { return { enabled: false, fontScale: 100, highContrast: false, spacing: false, simple: false, reading: false, reduceMotion: false }; }
+    const defaults = { enabled: false, fontScale: 100, highContrast: false, spacing: false, simple: false, reading: false, reduceMotion: false };
+    const localSettings = (() => {
+      try {
+        return { ...defaults, ...(JSON.parse(localStorage.getItem(key) || '{}') as object) };
+      } catch {
+        return defaults;
+      }
+    })();
+    return {
+      ...localSettings,
+      ...user?.profile?.accessibilitySettings,
+      ...(user?.profile?.accessibilityMode === undefined ? {} : { enabled: user.profile.accessibilityMode }),
+    };
   });
 
   useEffect(() => {
     localStorage.setItem(key, JSON.stringify(settings));
     const root = document.documentElement;
-    root.classList.toggle('a11y-panel-enabled', settings.enabled);
+    root.classList.toggle('a11y-enabled', settings.enabled);
     root.classList.toggle('a11y-high-contrast', settings.highContrast);
     root.classList.toggle('a11y-expanded-spacing', settings.spacing);
     root.classList.toggle('a11y-simple-layout', settings.simple);
@@ -26,7 +48,14 @@ export function AccessibilityPanel() {
 
   const save = (next: typeof settings) => {
     setSettings(next);
-    if (user) void updateUserProfile({ ...user.profile, accessibilityMode: next.enabled, accessibilitySettings: next }).catch(() => undefined);
+    setSaveError('');
+    if (user) {
+      void updateUserProfile({ ...user.profile, accessibilityMode: next.enabled, accessibilitySettings: next })
+        .catch((error: unknown) => {
+          console.error('Erro ao salvar preferências de acessibilidade:', error);
+          setSaveError('As preferências foram aplicadas neste dispositivo, mas não puderam ser sincronizadas com sua conta.');
+        });
+    }
   };
 
   const toggle = (name: 'enabled' | 'highContrast' | 'spacing' | 'simple' | 'reading' | 'reduceMotion') =>
@@ -47,6 +76,7 @@ export function AccessibilityPanel() {
               ['highContrast','Alto contraste'],['spacing','Mais espaçamento'],['simple','Interface simples'],['reading','Facilidade de leitura'],['reduceMotion','Reduzir movimentos']
             ] as const).map(([name,label]) => <label className="a11y-option" key={name}><span>{label}</span><input type="checkbox" checked={settings[name]} onChange={() => toggle(name)} /></label>)}
           </div>
+          {saveError && <p role="alert" className="a11y-save-error">{saveError}</p>}
         </aside>
       )}
     </>

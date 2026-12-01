@@ -121,6 +121,7 @@ export async function verifyEmail(req, res, next) {
       id: user.id,
       email: user.email,
       full_name: user.full_name,
+      nickname: user.nickname,
       user_type: user.user_type,
       profile_picture: user.profile_picture,
       email_verified: 1
@@ -293,6 +294,7 @@ export async function login(req, res, next) {
         id: user.id,
         email: user.email,
         full_name: user.full_name,
+        nickname: user.nickname,
         user_type: user.user_type,
         profile_picture: user.profile_picture,
         email_verified: user.email_verified

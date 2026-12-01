@@ -49,6 +49,7 @@ export function PlaceDetailsPage() {
   const [newReview, setNewReview] = useState({ experience_rating: 5, accessibility_rating: 5, comment_text: '', criteria_ratings: { atendimento: 5, limpeza: 5, estrutura: 5, custo_beneficio: 5, localizacao: 5, organizacao: 5, qualidade: 5 } as Record<string, number>, accessibility_details: {} as NonNullable<Review['accessibility_details']> });
   const [submitting, setSubmitting] = useState(false);
   const [galleryIndex, setGalleryIndex] = useState(0);
+  const [failedPhotoUrls, setFailedPhotoUrls] = useState<string[]>([]);
 
   useEffect(() => {
     if (id) {
@@ -61,6 +62,8 @@ export function PlaceDetailsPage() {
     try {
       const response = await api.get<PlaceResponse>(`/places/${id}`);
       setPlace(response.data.place);
+      setGalleryIndex(0);
+      setFailedPhotoUrls([]);
     } catch (error) {
       console.error('Erro ao carregar local:', error);
       setLoadError('Não foi possível carregar os detalhes deste local.');
@@ -149,7 +152,8 @@ export function PlaceDetailsPage() {
     { show: place.has_asd_friendly_space, label: 'Espaço TEA-friendly', icon: <IconBrain width={24} height={24} /> },
   ].filter(x => x.show);
   const accessibilityPhotos = (place.photos || []).filter((photo) => photo.photo_type === 'ACCESSIBILITY');
-  const displayedPlacePhotos = getDistinctPlacePhotoUrls(place);
+  const displayedPlacePhotos = getDistinctPlacePhotoUrls(place).filter((url) => !failedPhotoUrls.includes(url));
+  const currentPlacePhoto = displayedPlacePhotos[galleryIndex % displayedPlacePhotos.length];
   const evidenceLabels: Record<string, string> = {
     ACCESS_ROUTE: 'Rota acessível',
     RAMP: 'Rampa',
@@ -256,6 +260,11 @@ export function PlaceDetailsPage() {
                 {place.phone && <span><strong>Telefone:</strong> {place.phone}</span>}
                 {place.website && <span><strong>Site:</strong> <a href={place.website} target="_blank" rel="noreferrer">{place.website}</a></span>}
                 {place.opening_hours && <span><strong>Funcionamento:</strong> {place.opening_hours}</span>}
+                {place.postal_code && <span><strong>CEP:</strong> {place.postal_code}</span>}
+                {place.price_range && <span><strong>Faixa de preço:</strong> {place.price_range}</span>}
+                {place.audience && <span><strong>Público atendido:</strong> {place.audience}</span>}
+                {place.services && <span><strong>Serviços e diferenciais:</strong> {place.services}</span>}
+                {place.payment_methods && <span><strong>Formas de pagamento:</strong> {place.payment_methods}</span>}
               </div>
               <div style={{display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '8px'}}>
                 <span style={{fontSize: 'calc(36px * var(--a11y-font-scale, 1))', fontWeight: 800, color: '#052659'}}>
@@ -304,13 +313,17 @@ export function PlaceDetailsPage() {
                 <h2 style={{ color: '#052659', marginBottom: 18 }}>Fotos do local</h2>
                 <div className="place-gallery-main">
                   <button type="button" aria-label="Foto anterior" onClick={() => setGalleryIndex((galleryIndex - 1 + displayedPlacePhotos.length) % displayedPlacePhotos.length)}>‹</button>
-                  <img src={displayedPlacePhotos[galleryIndex % displayedPlacePhotos.length]} alt={`Foto ${galleryIndex + 1} de ${place.establishment_name}`} onError={(event) => { event.currentTarget.remove(); }} />
+                  <img src={currentPlacePhoto} alt={`Foto ${galleryIndex + 1} de ${place.establishment_name}`} onError={() => {
+                    setFailedPhotoUrls((current) => current.includes(currentPlacePhoto) ? current : [...current, currentPlacePhoto]);
+                  }} />
                   <button type="button" aria-label="Próxima foto" onClick={() => setGalleryIndex((galleryIndex + 1) % displayedPlacePhotos.length)}>›</button>
                 </div>
                 <div className="place-gallery-thumbs">
                   {displayedPlacePhotos.map((photoUrl, index) => (
                     <button type="button" key={photoUrl} className={galleryIndex === index ? 'is-active' : ''} onClick={() => setGalleryIndex(index)} aria-label={`Mostrar foto ${index + 1}`}>
-                      <img src={photoUrl} alt="" loading="lazy" onError={(event) => { event.currentTarget.parentElement?.remove(); }} />
+                      <img src={photoUrl} alt="" loading="lazy" onError={() => {
+                        setFailedPhotoUrls((current) => current.includes(photoUrl) ? current : [...current, photoUrl]);
+                      }} />
                     </button>
                   ))}
                 </div>
@@ -450,7 +463,7 @@ export function PlaceDetailsPage() {
               </h3>
               <p style={{color: '#64748B', marginBottom: '16px', fontSize: 'calc(14px * var(--a11y-font-scale, 1))', lineHeight: '1.6'}}>{place.full_address || `${place.city}, ${place.state}`}</p>
               <a
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.full_address || `${place.city}, ${place.state}`)}`}
+                href={place.map_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.full_address || `${place.city}, ${place.state}`)}`}
                 target="_blank"
                 rel="noreferrer"
                 aria-label={`Abrir ${place.establishment_name} no Google Maps`}

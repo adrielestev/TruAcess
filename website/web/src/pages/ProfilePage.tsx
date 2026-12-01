@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useFavorites } from '../context/FavoritesContext';
 import { Header } from '../components/Header';
@@ -20,7 +20,8 @@ export function ProfilePage() {
   const { user, logout, deleteAccount, updateUser, refreshUser, updateUserProfile } = useAuth();
   const { favorites } = useFavorites();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'info' | 'edit' | 'comments' | 'favorites' | 'settings'>('info');
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<'info' | 'edit' | 'comments' | 'favorites' | 'settings'>(() => searchParams.get('edit') === '1' ? 'edit' : 'info');
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteError, setDeleteError] = useState('');
@@ -29,6 +30,9 @@ export function ProfilePage() {
 
   const [editName, setEditName] = useState('');
   const [editNickname, setEditNickname] = useState('');
+  const [editBusinessCategory, setEditBusinessCategory] = useState('');
+  const [editBusinessCity, setEditBusinessCity] = useState('');
+  const [editBusinessPhone, setEditBusinessPhone] = useState('');
   const [editSuccess, setEditSuccess] = useState('');
   const [editLoading, setEditLoading] = useState(false);
 
@@ -38,7 +42,10 @@ export function ProfilePage() {
   useEffect(() => {
     if (user) {
       setEditName(user.full_name);
-      setEditNickname((user as any)?.nickname || '');
+      setEditNickname(user.nickname || '');
+      setEditBusinessCategory(user.profile?.businessCategory || '');
+      setEditBusinessCity(user.profile?.businessCity || '');
+      setEditBusinessPhone(user.profile?.businessPhone || '');
     }
   }, [user]);
 
@@ -110,6 +117,14 @@ export function ProfilePage() {
     setEditLoading(true);
     try {
       await updateUser({ full_name: editName, nickname: editNickname });
+      if (user.user_type === 'BUSINESS') {
+        await updateUserProfile({
+          ...user.profile,
+          businessCategory: editBusinessCategory,
+          businessCity: editBusinessCity,
+          businessPhone: editBusinessPhone,
+        });
+      }
       setEditSuccess('Perfil atualizado com sucesso!');
       setTimeout(() => setEditSuccess(''), 3000);
     } catch (error) {
@@ -158,7 +173,7 @@ export function ProfilePage() {
             </div>
             <div style={{flex: 1, minWidth: '200px'}}>
               <h1 style={{fontSize: 'calc(32px * var(--a11y-font-scale, 1))', fontWeight: 800, margin: '0 0 8px 0'}}>{user.full_name}</h1>
-              {(user as any)?.nickname && <p style={{margin: '0 0 8px 0', opacity: 0.8, fontSize: 'calc(15px * var(--a11y-font-scale, 1))'}}>@{(user as any).nickname}</p>}
+              {user.nickname && <p style={{margin: '0 0 8px 0', opacity: 0.8, fontSize: 'calc(15px * var(--a11y-font-scale, 1))'}}>@{user.nickname}</p>}
               <div style={{display: 'flex', gap: '16px', flexWrap: 'wrap', opacity: 0.9, fontSize: 'calc(14px * var(--a11y-font-scale, 1))'}}>
                 <span style={{display: 'flex', alignItems: 'center', gap: '6px'}}><IconMail width={16} height={16} /> {user.email}</span>
                 <span style={{display: 'flex', alignItems: 'center', gap: '6px'}}><IconBriefcase width={16} height={16} /> {user.user_type === 'BUSINESS' ? 'Empresa' : 'Viajante'}</span>
@@ -174,7 +189,7 @@ export function ProfilePage() {
 
         <div style={{display: 'flex', gap: '8px', marginBottom: '24px', borderBottom: '2px solid #E2E8F0', paddingBottom: '8px', flexWrap: 'wrap'}}>
           <TabButton active={activeTab === 'info'} onClick={() => setActiveTab('info')} icon={<IconUser width={18} height={18} />}>Informações</TabButton>
-          <TabButton active={activeTab === 'edit'} onClick={() => { setActiveTab('edit'); setEditName(user.full_name); setEditNickname((user as any)?.nickname || ''); }} icon={<IconEdit3 width={18} height={18} />}>Editar Perfil</TabButton>
+          <TabButton active={activeTab === 'edit'} onClick={() => { setActiveTab('edit'); setEditName(user.full_name); setEditNickname(user.nickname || ''); setEditBusinessCategory(user.profile?.businessCategory || ''); setEditBusinessCity(user.profile?.businessCity || ''); setEditBusinessPhone(user.profile?.businessPhone || ''); }} icon={<IconEdit3 width={18} height={18} />}>Editar Perfil</TabButton>
           <TabButton active={activeTab === 'comments'} onClick={() => setActiveTab('comments')} icon={<IconMessageCircle width={18} height={18} />}>Comentários</TabButton>
           <TabButton active={activeTab === 'favorites'} onClick={() => setActiveTab('favorites')} icon={<IconHeart width={18} height={18} />}>Favoritos</TabButton>
           <TabButton active={activeTab === 'settings'} onClick={() => setActiveTab('settings')} icon={<IconSettings width={18} height={18} />}>Configurações</TabButton>
@@ -200,7 +215,12 @@ export function ProfilePage() {
                   </>
                 )}
                 {user.user_type === 'BUSINESS' && (
-                  <InfoCard label="Perfil ativo" value="Estabelecimento" />
+                  <>
+                    <InfoCard label="Perfil ativo" value="Estabelecimento" />
+                    <InfoCard label="Categoria da empresa" value={profile.businessCategory || '—'} />
+                    <InfoCard label="Cidade da empresa" value={profile.businessCity || '—'} />
+                    <InfoCard label="Telefone da empresa" value={profile.businessPhone || '—'} />
+                  </>
                 )}
               </div>
               {user.user_type === 'TRAVELER' && !travelerProfileComplete && (
@@ -260,6 +280,22 @@ export function ProfilePage() {
                   <label style={{display: 'block', fontWeight: '600', marginBottom: '8px', fontSize: 'calc(14px * var(--a11y-font-scale, 1))', color: '#0F172A'}}>Apelido</label>
                   <input type="text" value={editNickname} onChange={e => setEditNickname(e.target.value)} placeholder="Como quer ser chamado(a)?" style={{width: '100%', padding: '14px 16px', border: '2px solid #E2E8F0', borderRadius: '10px', fontSize: 'calc(15px * var(--a11y-font-scale, 1))', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box'}} />
                 </div>
+                {user.user_type === 'BUSINESS' && (
+                  <>
+                    <div>
+                      <label style={{display: 'block', fontWeight: 600, marginBottom: 8, color: '#0F172A'}}>Categoria da empresa</label>
+                      <input type="text" value={editBusinessCategory} onChange={event => setEditBusinessCategory(event.target.value)} style={{width: '100%', padding: '14px 16px', border: '2px solid #E2E8F0', borderRadius: '10px', fontSize: 'calc(15px * var(--a11y-font-scale, 1))', fontFamily: 'inherit', boxSizing: 'border-box'}} />
+                    </div>
+                    <div>
+                      <label style={{display: 'block', fontWeight: 600, marginBottom: 8, color: '#0F172A'}}>Cidade da empresa</label>
+                      <input type="text" value={editBusinessCity} onChange={event => setEditBusinessCity(event.target.value)} style={{width: '100%', padding: '14px 16px', border: '2px solid #E2E8F0', borderRadius: '10px', fontSize: 'calc(15px * var(--a11y-font-scale, 1))', fontFamily: 'inherit', boxSizing: 'border-box'}} />
+                    </div>
+                    <div>
+                      <label style={{display: 'block', fontWeight: 600, marginBottom: 8, color: '#0F172A'}}>Telefone da empresa</label>
+                      <input type="tel" value={editBusinessPhone} onChange={event => setEditBusinessPhone(event.target.value)} style={{width: '100%', padding: '14px 16px', border: '2px solid #E2E8F0', borderRadius: '10px', fontSize: 'calc(15px * var(--a11y-font-scale, 1))', fontFamily: 'inherit', boxSizing: 'border-box'}} />
+                    </div>
+                  </>
+                )}
               </div>
 
               <button onClick={handleSaveProfile} disabled={editLoading} style={{background: 'linear-gradient(135deg, #052659 0%, #0a3d7a 100%)', color: 'white', border: 'none', padding: '14px 32px', borderRadius: '10px', fontWeight: 700, cursor: 'pointer', fontSize: 'calc(15px * var(--a11y-font-scale, 1))', boxShadow: '0 4px 15px rgba(5, 38, 89, 0.2)', opacity: editLoading ? 0.7 : 1}}>
