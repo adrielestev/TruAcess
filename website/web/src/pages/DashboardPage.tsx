@@ -30,6 +30,14 @@ interface DashboardStats {
   }>;
 }
 
+interface SocialEngagementPost {
+  id: number;
+  caption?: string | null;
+  created_at: string;
+  like_count: number;
+  comment_count: number;
+}
+
 const cardStyle = { background: 'white', padding: '24px', borderRadius: '16px', boxShadow: '0 4px 15px rgba(5, 38, 89, 0.05)' };
 const headingStyle = { color: '#64748B', fontSize: 'calc(14px * var(--a11y-font-scale, 1))', margin: 0 };
 
@@ -45,6 +53,9 @@ export function DashboardPage() {
   const [improvementDraft, setImprovementDraft] = useState('');
   const [replyFeedback, setReplyFeedback] = useState<{ reviewId: number; message: string; isError: boolean } | null>(null);
   const [replySaving, setReplySaving] = useState(false);
+  const [engagementPosts, setEngagementPosts] = useState<SocialEngagementPost[]>([]);
+  const [engagementLoading, setEngagementLoading] = useState(false);
+  const [engagementError, setEngagementError] = useState('');
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -68,6 +79,33 @@ export function DashboardPage() {
     if (user?.user_type === 'BUSINESS') void loadDashboard();
     else setLoading(false);
   }, [loadDashboard, user?.user_type]);
+
+  useEffect(() => {
+    if (user?.user_type !== 'BUSINESS' || !user.id) return;
+
+    let active = true;
+    setEngagementLoading(true);
+    setEngagementError('');
+    setEngagementPosts([]);
+    api.get<{ posts: SocialEngagementPost[] }>(`/social/users/${user.id}/posts`)
+      .then(({ data }) => {
+        if (!active) return;
+        if (!Array.isArray(data.posts)) throw new Error('A API não retornou uma lista de publicações.');
+        const latestPosts = data.posts.slice(0, 8).reverse();
+        setEngagementPosts(latestPosts);
+      })
+      .catch((engagementLoadError) => {
+        console.error('Erro ao carregar métricas de interação:', engagementLoadError);
+        if (active) setEngagementError('Não foi possível carregar as interações das publicações.');
+      })
+      .finally(() => {
+        if (active) setEngagementLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id, user?.user_type]);
 
   const submitReviewReply = async (event: React.FormEvent<HTMLFormElement>, review: DashboardStats['recent_reviews'][number]) => {
     event.preventDefault();
@@ -130,6 +168,13 @@ export function DashboardPage() {
     !place.country?.trim() && 'País',
   ].filter((field): field is string => Boolean(field));
   const businessProfileMissing = !user?.profile?.businessCategory?.trim() || !user?.profile?.businessCity?.trim();
+  const engagementTotals = engagementPosts.reduce((totals, post) => ({
+    likes: totals.likes + post.like_count,
+    comments: totals.comments + post.comment_count,
+  }), { likes: 0, comments: 0 });
+  const totalInteractions = engagementTotals.likes + engagementTotals.comments;
+  const maxPostInteractions = Math.max(1, ...engagementPosts.map((post) => post.like_count + post.comment_count));
+  const engagementValuesAvailable = !engagementLoading && !engagementError;
 
   if (user?.user_type !== 'BUSINESS') {
     return (
@@ -200,6 +245,79 @@ export function DashboardPage() {
             <p style={{ fontSize: 'calc(36px * var(--a11y-font-scale, 1))', fontWeight: 800, color: '#92400E', margin: 0 }}>{stats?.pending_replies_count ?? 0}</p>
           </div>
         </div>
+
+        <section className="business-engagement-panel" aria-labelledby="business-engagement-title">
+          <header className="business-engagement-heading">
+            <div>
+              <p>ENGAJAMENTO NA COMUNIDADE</p>
+              <h2 id="business-engagement-title">Interações nas publicações</h2>
+              <span>
+                {engagementLoading
+                  ? 'Buscando os números atuais das publicações próprias...'
+                  : engagementError
+                    ? 'Não foi possível confirmar os números das publicações.'
+                    : engagementPosts.length
+                      ? `Soma das últimas ${engagementPosts.length} publicações próprias. Interações = curtidas + comentários.`
+                      : 'Ainda não há publicações próprias para calcular interações.'}
+              </span>
+            </div>
+            <div className="business-engagement-views" aria-label="Visualizações não são coletadas pela plataforma">
+              <span>Visualizações</span>
+              <strong>Não coletadas</strong>
+            </div>
+          </header>
+
+          <div className="business-engagement-summary">
+            <div><span>Interações</span><strong>{engagementValuesAvailable ? totalInteractions : '—'}</strong></div>
+            <div><span>Curtidas</span><strong>{engagementValuesAvailable ? engagementTotals.likes : '—'}</strong></div>
+            <div><span>Comentários</span><strong>{engagementValuesAvailable ? engagementTotals.comments : '—'}</strong></div>
+          </div>
+
+          {engagementLoading ? (
+            <p className="business-engagement-message" role="status">Carregando interações atuais...</p>
+          ) : engagementError ? (
+            <p className="business-engagement-message is-error" role="alert">{engagementError}</p>
+          ) : engagementPosts.length === 0 ? (
+            <p className="business-engagement-message">Ainda não há publicações próprias para mostrar métricas.</p>
+          ) : (
+            <>
+              <div className="business-engagement-legend" aria-label="Legenda do gráfico">
+                <span><i className="is-like" /> Curtidas</span>
+                <span><i className="is-comment" /> Comentários</span>
+                <span className="business-engagement-legend-note">O total ao lado de cada barra é de interações.</span>
+              </div>
+              <div className="business-engagement-chart" role="list" aria-label="Curtidas e comentários por publicação">
+                {engagementPosts.map((post) => {
+                  const interactions = post.like_count + post.comment_count;
+                  const caption = post.caption?.trim().split('\n')[0].slice(0, 70) || 'Publicação sem descrição';
+                  const postDate = new Date(post.created_at);
+                  return (
+                    <article className="business-engagement-row" role="listitem" key={post.id}>
+                      <div className="business-engagement-row-label">
+                        <div>
+                          <strong>{caption}</strong>
+                          <time dateTime={post.created_at}>{Number.isNaN(postDate.getTime()) ? 'Data indisponível' : postDate.toLocaleDateString('pt-BR')}</time>
+                        </div>
+                        <span>{interactions} {interactions === 1 ? 'interação' : 'interações'}</span>
+                      </div>
+                      <div
+                        className="business-engagement-track"
+                        role="img"
+                        aria-label={`${caption}: ${post.like_count} curtidas e ${post.comment_count} comentários`}
+                      >
+                        <div className="business-engagement-bar" style={{ width: `${(interactions / maxPostInteractions) * 100}%` }}>
+                          {post.like_count > 0 && <span className="is-like" style={{ flexGrow: post.like_count }} />}
+                          {post.comment_count > 0 && <span className="is-comment" style={{ flexGrow: post.comment_count }} />}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+              <p className="business-engagement-footnote">Visualizações não são registradas atualmente. Os números de curtidas e comentários são atualizados ao abrir o painel.</p>
+            </>
+          )}
+        </section>
 
         <div className="business-dashboard-tabs">
           <button onClick={() => setActiveTab('places')} aria-pressed={activeTab === 'places'}><IconMapPin width={18} height={18} /> Meus locais</button>
