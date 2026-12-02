@@ -4,7 +4,6 @@ import { useAuth } from '../context/AuthContext';
 import type { DisabilityType, UserType } from '../types';
 import { IconUser, IconBuilding, IconMail, IconLock, IconUserCircle } from '../components/Icons';
 import { commonCityOptions } from '../utils/locationOptions';
-import { AuthJourneyIllustration } from '../components/AuthJourneyIllustration';
 
 export function RegisterPage() {
   const [form, setForm] = useState({
@@ -62,17 +61,15 @@ export function RegisterPage() {
             <span>Tru</span><strong>Acess</strong>
           </Link>
           <div className="auth-story-copy">
-            <span className="auth-eyebrow">COMECE POR AQUI</span>
+            <span className="auth-eyebrow">SUA PRÓXIMA DESCOBERTA</span>
             <h1>Um perfil pensado para o seu jeito de viajar.</h1>
             <p>Compartilhe o que importa para encontrar experiências mais acessíveis e planejar com tranquilidade.</p>
           </div>
-          <AuthJourneyIllustration />
           <p className="auth-story-footer">Sua próxima descoberta está mais perto.</p>
         </aside>
 
         <section className="auth-card auth-card-register" aria-labelledby="register-title">
           <header className="auth-form-heading">
-            <span className="auth-step-marker" aria-hidden="true">01</span>
             <div>
               <p className="auth-eyebrow">CRIE SUA CONTA</p>
               <h2 id="register-title">Vamos começar?</h2>

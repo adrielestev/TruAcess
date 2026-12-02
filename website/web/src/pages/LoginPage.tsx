@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { IconMail, IconLock } from '../components/Icons';
-import { AuthJourneyIllustration } from '../components/AuthJourneyIllustration';
 
 export function LoginPage() {
   const [email, setEmail] = useState('');
@@ -36,17 +35,15 @@ export function LoginPage() {
             <span>Tru</span><strong>Acess</strong>
           </Link>
           <div className="auth-story-copy">
-            <span className="auth-eyebrow">TURISMO ACESSÍVEL</span>
+            <span className="auth-eyebrow">EXPLORE COM CONFIANÇA</span>
             <h1>Viajar com mais autonomia começa com informação.</h1>
             <p>Encontre lugares, conheça recursos de acessibilidade e planeje sua próxima experiência com mais confiança.</p>
           </div>
-          <AuthJourneyIllustration />
           <p className="auth-story-footer">Um lugar melhor para cada jeito de viajar.</p>
         </aside>
 
         <section className="auth-card auth-card-login" aria-labelledby="login-title">
           <header className="auth-form-heading">
-            <span className="auth-step-marker" aria-hidden="true">01</span>
             <div>
               <p className="auth-eyebrow">ACESSE SUA CONTA</p>
               <h2 id="login-title">Boas-vindas de volta</h2>
